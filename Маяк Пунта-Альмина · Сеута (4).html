@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Маяк Пунта-Альмина · Сеута</title>
+  <style>
+    :root {
+      --bg-deep: #040811;
+      --gold: #f6c46d;
+      --gold-dim: rgba(246, 196, 109, 0.28);
+      --panel-bg: rgba(7, 13, 25, 0.84);
+      --text-main: #f1f5f9;
+      --text-muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .font-display {
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+
+    /* Полноэкранный игровой холст */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: crosshair;
+      z-index: 1;
+    }
+
+    /* Закрытые оверлеи полностью скрываются и никогда не блокируют клики */
+    .is-hidden {
+      display: none !important;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--gold-dim);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f6c46d 0%, #d49432 100%);
+      color: #0b111d;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(246, 196, 109, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-gold:active {
+      transform: scale(0.97);
+    }
+
+    /* Верхний HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      pointer-events: none;
+    }
+
+    .hud-level {
+      pointer-events: auto;
+      border-radius: 16px;
+      padding: 8px 14px;
+      min-width: 190px;
+    }
+
+    .hud-level-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fcd34d;
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .progress-track {
+      width: 124px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.92);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fbbf24, #6ee7b7);
+      transition: width 0.08s linear;
+    }
+
+    .progress-text {
+      font-size: 11px;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hull-box {
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hull-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fcd34d;
+      box-shadow: 0 0 8px rgba(252, 211, 77, 0.85);
+    }
+
+    .hull-dot.lost {
+      background: rgba(71, 85, 105, 0.75);
+      box-shadow: none;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fde68a;
+      cursor: pointer;
+    }
+
+    .menu-btn {
+      height: 40px;
+      border-radius: 12px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Нижние кнопки управления курсом — сгруппированы справа внизу под большой палец правой руки */
+    #steerControls {
+      position: fixed;
+      right: 14px;
+      bottom: 18px;
+      left: auto;
+      z-index: 30;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      width: auto;
+      max-width: 92vw;
+      padding: 0;
+      pointer-events: none;
+    }
+
+    .steer-btn {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 13px 16px;
+      min-width: 102px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fde68a;
+      background: rgba(10, 19, 34, 0.86);
+      border: 1px solid rgba(246, 196, 109, 0.44);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      touch-action: none;
+      transition: background 0.1s ease, transform 0.1s ease, border-color 0.1s ease;
+    }
+
+    .steer-btn.active,
+    .steer-btn:active {
+      background: rgba(246, 196, 109, 0.3);
+      border-color: #fcd34d;
+      transform: scale(0.95);
+    }
+
+    .controls-hint {
+      display: none;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 720px) {
+      #steerControls {
+        gap: 12px;
+        right: 24px;
+        bottom: 24px;
+      }
+      .controls-hint {
+        display: block;
+      }
+    }
+
+    /* Заставка (cutscene) */
+    #cutsceneOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 16px 38px;
+      pointer-events: none;
+    }
+
+    .cutscene-box {
+      width: 100%;
+      max-width: 480px;
+      border-radius: 18px;
+      padding: 16px 22px;
+      text-align: center;
+    }
+
+    #cutsceneCaption {
+      margin: 0;
+      font-size: 17px;
+      color: #fef3c7;
+      line-height: 1.38;
+    }
+
+    #skipCutsceneBtn {
+      position: fixed;
+      top: 18px;
+      right: 16px;
+      z-index: 60;
+      pointer-events: auto;
+      border-radius: 999px;
+      padding: 10px 22px;
+      border: 1px solid rgba(246, 196, 109, 0.72);
+      background: rgba(2, 6, 23, 0.92);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Подсказка-тост */
+    #toastBanner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      width: 92%;
+      max-width: 420px;
+      border-radius: 14px;
+      padding: 10px 14px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #toastText {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fde68a;
+    }
+
+    /* Модальные оверлеи */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 7, 16, 0.78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    #exitOverlay {
+      z-index: 70;
+      background: rgba(3, 7, 16, 0.86);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 410px;
+      border-radius: 24px;
+      padding: 26px 22px;
+      text-align: center;
+    }
+
+    .card-sm {
+      max-width: 360px;
+    }
+
+    .emblem {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      border: 1px solid rgba(252, 211, 77, 0.4);
+      background: rgba(252, 211, 77, 0.1);
+      color: #fcd34d;
+    }
+
+    .card-kicker {
+      margin: 0;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.24em;
+      color: rgba(252, 211, 77, 0.85);
+    }
+
+    .card-title {
+      margin: 8px 0 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: #fffbeb;
+      line-height: 1.25;
+    }
+
+    .card-desc {
+      margin: 12px 0 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    /* Карточки выбора уровня */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .level-card {
+      border-radius: 12px;
+      padding: 10px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      font-size: 11px;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .level-card b {
+      display: block;
+      color: #fde68a;
+      margin-bottom: 2px;
+    }
+
+    .level-card[aria-pressed="true"] {
+      border-color: rgba(246, 196, 109, 0.92);
+      background: rgba(246, 196, 109, 0.22);
+      box-shadow: 0 0 0 1px rgba(246, 196, 109, 0.36), 0 8px 20px rgba(246, 196, 109, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .card-btn {
+      width: 100%;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-top: 20px;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn-row > button {
+      flex: 1;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn-outline-gold {
+      width: 100%;
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid rgba(252, 211, 77, 0.36);
+      background: rgba(252, 211, 77, 0.1);
+      color: #fde68a;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Игровой холст -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Верхний HUD -->
+  <header id="hud" class="is-hidden">
+    <div class="glass-panel hud-level">
+      <div id="hudLevelTitle" class="hud-level-title">Уровень 1 · Тихий пролив</div>
+      <div class="progress-row">
+        <div class="progress-track">
+          <div id="hudProgressBar" class="progress-fill"></div>
+        </div>
+        <span id="hudProgressText" class="progress-text">0%</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <div class="glass-panel hull-box" title="Прочность корпуса">
+        <div id="hullIcons" style="display:flex;gap:6px;"></div>
+      </div>
+
+      <button id="soundBtn" type="button" class="glass-panel icon-btn" title="Звук" aria-label="Звук">
+        <svg id="soundIconOff" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg id="soundIconOn" class="is-hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+
+      <button id="restartBtn" type="button" class="glass-panel icon-btn" title="Перезапустить уровень" aria-label="Перезапуск">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+
+      <button id="menuBtn" type="button" class="glass-panel menu-btn" title="Выйти в меню">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span>Меню</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Нижние кнопки управления курсом (сгруппированы справа внизу) -->
+  <div id="steerControls" class="is-hidden">
+    <div class="glass-panel controls-hint">
+      Луч — мышь / левый палец &nbsp;·&nbsp; Курс — <strong style="color:#fde68a">A / D</strong> или <strong style="color:#fde68a">&larr; / &rarr;</strong>
+    </div>
+
+    <button id="btnSteerLeft" type="button" class="steer-btn">
+      <span>&lt;</span>
+      <span>Влево</span>
+    </button>
+
+    <button id="btnSteerRight" type="button" class="steer-btn">
+      <span>Вправо</span>
+      <span>&gt;</span>
+    </button>
+  </div>
+
+  <!-- Заставка -->
+  <div id="cutsceneOverlay" class="is-hidden">
+    <button id="skipCutsceneBtn" type="button">Пропустить</button>
+    <div class="glass-panel cutscene-box">
+      <p id="cutsceneCaption" class="font-display">Маяк Пунта-Альмина, Сеута. Шторм над проливом...</p>
+    </div>
+  </div>
+
+  <!-- Подсказка -->
+  <div id="toastBanner" class="glass-panel is-hidden">
+    <p id="toastText"></p>
+  </div>
+
+  <!-- Стартовый экран -->
+  <div id="introOverlay" class="overlay">
+    <div class="glass-panel card">
+      <div class="emblem">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L9 7h6l-3-5z"></path>
+          <path d="M9 7l-1.5 14h9L15 7"></path>
+          <line x1="6" y1="21" x2="18" y2="21"></line>
+          <line x1="4" y1="9" x2="7.5" y2="9.5"></line>
+          <line x1="20" y1="9" x2="16.5" y2="9.5"></line>
+        </svg>
+      </div>
+      <p class="card-kicker">ПРОЛИВ ГИБРАЛТАР</p>
+      <h1 class="font-display card-title">Маяк Пунта-Альмина · Сеута</h1>
+      <p class="card-desc">Проведи корабль через преграды.</p>
+      <div class="level-grid" role="group" aria-label="Выбор уровня">
+        <button type="button" class="level-card" data-level-index="0" aria-pressed="true">
+          <b>1. Тихий</b>
+          4 барьера
+        </button>
+        <button type="button" class="level-card" data-level-index="1" aria-pressed="false">
+          <b>2. Туман</b>
+          течение + мгла
+        </button>
+        <button type="button" class="level-card" data-level-index="2" aria-pressed="false">
+          <b>3. Шторм</b>
+          порывы + молнии
+        </button>
+      </div>
+      <button id="startBtn" type="button" class="btn-gold card-btn">Включить маяк</button>
+    </div>
+  </div>
+
+  <!-- Экран победы / поражения -->
+  <div id="endOverlay" class="overlay is-hidden">
+    <div class="glass-panel card">
+      <p id="endSubtitle" class="card-kicker"></p>
+      <h2 id="endTitle" class="font-display card-title"></h2>
+      <p id="endDesc" class="card-desc"></p>
+      <div class="btn-stack">
+        <button id="nextLevelBtn" type="button" class="btn-gold card-btn is-hidden" style="margin-top:0;">Следующий уровень</button>
+        <button id="retryBtn" type="button" class="btn-gold card-btn" style="margin-top:0;">Попробовать снова</button>
+        <button id="endMenuBtn" type="button" class="btn-outline-gold">В меню / Уровни</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Окно подтверждения выхода -->
+  <div id="exitOverlay" class="overlay is-hidden">
+    <div class="glass-panel card card-sm">
+      <p class="card-kicker">Подтверждение</p>
+      <h2 class="font-display card-title">Вы точно хотите выйти?</h2>
+      <p class="card-desc">Текущий заезд и целостность корпуса будут сброшены.</p>
+      <div class="btn-row">
+        <button id="stayBtn" type="button" class="btn-gold">Остаться</button>
+        <button id="confirmExitBtn" type="button" class="btn-secondary" style="width:auto;">Выйти</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      // --- Canvas и оффскрин-слои для маски света ---
+      var canvas = document.getElementById('gameCanvas');
+      var ctx = canvas.getContext('2d');
+      var worldCanvas = document.createElement('canvas');
+      var worldCtx = worldCanvas.getContext('2d');
+      var revealCanvas = document.createElement('canvas');
+      var revealCtx = revealCanvas.getContext('2d');
+
+      // --- DOM ---
+      var hud = document.getElementById('hud');
+      var hudLevelTitle = document.getElementById('hudLevelTitle');
+      var hudProgressBar = document.getElementById('hudProgressBar');
+      var hudProgressText = document.getElementById('hudProgressText');
+      var hullIcons = document.getElementById('hullIcons');
+      var steerControls = document.getElementById('steerControls');
+      var introOverlay = document.getElementById('introOverlay');
+      var cutsceneOverlay = document.getElementById('cutsceneOverlay');
+      var cutsceneCaption = document.getElementById('cutsceneCaption');
+      var skipCutsceneBtn = document.getElementById('skipCutsceneBtn');
+      var toastBanner = document.getElementById('toastBanner');
+      var toastText = document.getElementById('toastText');
+      var endOverlay = document.getElementById('endOverlay');
+      var endSubtitle = document.getElementById('endSubtitle');
+      var endTitle = document.getElementById('endTitle');
+      var endDesc = document.getElementById('endDesc');
+      var nextLevelBtn = document.getElementById('nextLevelBtn');
+      var retryBtn = document.getElementById('retryBtn');
+      var endMenuBtn = document.getElementById('endMenuBtn');
+      var exitOverlay = document.getElementById('exitOverlay');
+      var stayBtn = document.getElementById('stayBtn');
+      var confirmExitBtn = document.getElementById('confirmExitBtn');
+      var startBtn = document.getElementById('startBtn');
+      var restartBtn = document.getElementById('restartBtn');
+      var menuBtn = document.getElementById('menuBtn');
+      var soundBtn = document.getElementById('soundBtn');
+      var soundIconOff = document.getElementById('soundIconOff');
+      var soundIconOn = document.getElementById('soundIconOn');
+      var btnSteerLeft = document.getElementById('btnSteerLeft');
+      var btnSteerRight = document.getElementById('btnSteerRight');
+      var levelCards = Array.prototype.slice.call(document.querySelectorAll('.level-card'));
+
+      // --- Цветовая кодировка типов преград (без текстовых подписей) ---
+      var OBSTACLE_STYLES = {
+        rock: {
+          fill: '#232d3b',
+          stroke: '#94a3b8',
+          glow: 'rgba(148, 163, 184, 0.42)'
+        },
+        reef: {
+          fill: '#261c17',
+          stroke: '#f59e0b',
+          glow: 'rgba(251, 191, 36, 0.48)'
+        },
+        shoal: {
+          fill: '#292517',
+          stroke: '#d6bc6e',
+          glow: 'rgba(214, 188, 110, 0.45)'
+        }
+      };
+
+      // --- 3 уровня сложности ---
+      var LEVELS = [
+        {
+          id: 1,
+          name: 'Тихий пролив',
+          barriers: 4,
+          scrollSpeed: 120,
+          gapWidthRatio: 0.25,
+          beamSpread: 0.36,
+          beamReachRatio: 1.15,
+          darkness: 0.80,
+          fogInBeam: 0,
+          currentStrength: 0,
+          currentFreq: 0,
+          gustStrength: 0,
+          steerResponse: 7.5,
+          rainCount: 0,
+          lightning: false,
+          buoys: false,
+          steerSpeed: 295,
+          barrierSpacing: 320
+        },
+        {
+          id: 2,
+          name: 'Густой туман',
+          barriers: 7,
+          scrollSpeed: 150,
+          gapWidthRatio: 0.20,
+          beamSpread: 0.23,
+          beamReachRatio: 0.56,
+          darkness: 0.94,
+          fogInBeam: 0.62,
+          currentStrength: 115,
+          currentFreq: 0.55,
+          gustStrength: 14,
+          steerResponse: 5.4,
+          rainCount: 45,
+          lightning: false,
+          buoys: true,
+          steerSpeed: 295,
+          barrierSpacing: 285
+        },
+        {
+          id: 3,
+          name: 'Штормовая ночь',
+          barriers: 10,
+          scrollSpeed: 186,
+          gapWidthRatio: 0.165,
+          beamSpread: 0.17,
+          beamReachRatio: 0.92,
+          darkness: 0.97,
+          fogInBeam: 0.20,
+          currentStrength: 100,
+          currentFreq: 1.1,
+          gustStrength: 100,
+          steerResponse: 5,
+          rainCount: 165,
+          lightning: true,
+          buoys: true,
+          steerSpeed: 285,
+          barrierSpacing: 265
+        }
+      ];
+
+      // --- Web Audio API ---
+      var audio = {
+        enabled: false,
+        ctx: null,
+        oceanGain: null,
+        rainGain: null,
+        init: function () {
+          if (this.ctx) return;
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          try {
+            this.ctx = new AC();
+            var len = this.ctx.sampleRate * 3;
+            var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            var data = buf.getChannelData(0);
+            var last = 0;
+            for (var i = 0; i < len; i++) {
+              var w = Math.random() * 2 - 1;
+              data[i] = (last + 0.02 * w) / 1.02;
+              last = data[i];
+              data[i] *= 2.5;
+            }
+            var src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+
+            var oceanFilter = this.ctx.createBiquadFilter();
+            oceanFilter.type = 'lowpass';
+            oceanFilter.frequency.value = 240;
+
+            this.oceanGain = this.ctx.createGain();
+            this.oceanGain.gain.value = 0;
+            src.connect(oceanFilter);
+            oceanFilter.connect(this.oceanGain);
+            this.oceanGain.connect(this.ctx.destination);
+            src.start();
+
+            var rBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            var rData = rBuf.getChannelData(0);
+            for (var j = 0; j < len; j++) rData[j] = (Math.random() * 2 - 1) * 0.45;
+            var rSrc = this.ctx.createBufferSource();
+            rSrc.buffer = rBuf;
+            rSrc.loop = true;
+            var rFilter = this.ctx.createBiquadFilter();
+            rFilter.type = 'bandpass';
+            rFilter.frequency.value = 1800;
+            this.rainGain = this.ctx.createGain();
+            this.rainGain.gain.value = 0;
+            rSrc.connect(rFilter);
+            rFilter.connect(this.rainGain);
+            this.rainGain.connect(this.ctx.destination);
+            rSrc.start();
+          } catch (e) {}
+        },
+        setEnabled: function (on) {
+          this.init();
+          if (this.ctx && this.ctx.state === 'suspended') {
+            try { this.ctx.resume(); } catch (e) {}
+          }
+          this.enabled = on;
+          this.updateAmbience();
+          soundIconOff.classList.toggle('is-hidden', on);
+          soundIconOn.classList.toggle('is-hidden', !on);
+        },
+        toggle: function () {
+          this.setEnabled(!this.enabled);
+        },
+        updateAmbience: function () {
+          if (!this.ctx || !this.oceanGain || !this.rainGain) return;
+          try {
+            var lvl = LEVELS[state.levelIndex];
+            var inStorm = state.mode === 'cutscene' || (lvl && lvl.rainCount > 60);
+            this.oceanGain.gain.setTargetAtTime(this.enabled ? 0.14 : 0, this.ctx.currentTime, 0.35);
+            this.rainGain.gain.setTargetAtTime(this.enabled && inStorm ? 0.09 : 0, this.ctx.currentTime, 0.4);
+          } catch (e) {}
+        },
+        playFoghorn: function () {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            var now = this.ctx.currentTime;
+            var ctxRef = this.ctx;
+            [98, 146.8].forEach(function (freq, i) {
+              var osc = ctxRef.createOscillator();
+              var gain = ctxRef.createGain();
+              var filter = ctxRef.createBiquadFilter();
+              osc.type = i === 0 ? 'sawtooth' : 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+              filter.type = 'lowpass';
+              filter.frequency.value = 280;
+              gain.gain.setValueAtTime(0.001, now);
+              gain.gain.linearRampToValueAtTime(i === 0 ? 0.07 : 0.04, now + 0.25);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(ctxRef.destination);
+              osc.start(now);
+              osc.stop(now + 2.2);
+            });
+          } catch (e) {}
+        },
+        playCrunch: function () {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            var now = this.ctx.currentTime;
+            var osc = this.ctx.createOscillator();
+            var gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(125, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.48);
+          } catch (e) {}
+        },
+        playBell: function () {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            var now = this.ctx.currentTime;
+            var ctxRef = this.ctx;
+            [523.25, 659.25, 783.99].forEach(function (freq, idx) {
+              var osc = ctxRef.createOscillator();
+              var gain = ctxRef.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+              gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+              gain.gain.linearRampToValueAtTime(0.08, now + idx * 0.14 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.85);
+              osc.connect(gain);
+              gain.connect(ctxRef.destination);
+              osc.start(now + idx * 0.14);
+              osc.stop(now + idx * 0.14 + 0.9);
+            });
+          } catch (e) {}
+        },
+        playThunder: function () {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            var now = this.ctx.currentTime;
+            var dur = 1.45;
+            var buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+            var data = buf.getChannelData(0);
+            var last = 0;
+            for (var i = 0; i < data.length; i++) {
+              var white = Math.random() * 2 - 1;
+              last = (last + 0.05 * white) / 1.05;
+              var env = Math.pow(1 - i / data.length, 1.8);
+              data[i] = last * env * 4.2;
+            }
+            var src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            var filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(220, now);
+            filter.frequency.exponentialRampToValueAtTime(58, now + dur);
+            var gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.32, now + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(now);
+            src.stop(now + dur);
+          } catch (e) {}
+        }
+      };
+
+      // --- Состояние ---
+      var state = {
+        mode: 'menu', // menu | cutscene | playing | paused_exit | victory | gameover
+        modeBeforeExit: 'playing',
+        selectedLevelIndex: 0,
+        levelIndex: 0,
+        historyGuarded: false,
+        beamTouchId: null,
+        beamMouseActive: false,
+        leftActive: false,
+        rightActive: false,
+        keys: { left: false, right: false },
+        cutsceneTime: 0,
+        cutscenePhase: 0,
+        width: window.innerWidth || 390,
+        height: window.innerHeight || 844,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        time: 0,
+        lastFrame: 0,
+        hull: 3,
+        maxHull: 3,
+        invuln: 0,
+        shake: 0,
+        lightningFlash: 0,
+        lightningPulseTimer: 0,
+        lightningBolts: [],
+        nextLightning: 2.2,
+        gustOffset: 0,
+        gustTarget: 0,
+        nextGustTimer: 1.4,
+        scrollY: 0,
+        totalDistance: 1600,
+        lighthouse: { x: 80, y: 500 },
+        beamAngle: -Math.PI / 2,
+        targetBeamAngle: -Math.PI / 2,
+        ship: { x: 200, y: 500, vx: 0, angle: 0, radius: 15, trail: [] },
+        reefs: [],
+        buoys: [],
+        rain: [],
+        fogPuffs: [],
+        ripples: [],
+        toastTimer: null
+      };
+
+      // --- Утилиты отображения ---
+      function showEl(el) { el.classList.remove('is-hidden'); }
+      function hideEl(el) { el.classList.add('is-hidden'); }
+
+      function syncLevelCards() {
+        levelCards.forEach(function (btn) {
+          var idx = Number(btn.dataset.levelIndex);
+          btn.setAttribute('aria-pressed', String(idx === state.selectedLevelIndex));
+        });
+      }
+
+      function clearControls() {
+        state.beamTouchId = null;
+        state.beamMouseActive = false;
+        state.leftActive = false;
+        state.rightActive = false;
+        state.keys.left = false;
+        state.keys.right = false;
+        btnSteerLeft.classList.remove('active');
+        btnSteerRight.classList.remove('active');
+      }
+
+      function pushExitGuard() {
+        if (state.historyGuarded) return;
+        try {
+          history.pushState({ ceutaLighthouseGuard: true }, '', window.location.href);
+          state.historyGuarded = true;
+        } catch (e) {}
+      }
+
+      function openExitModal() {
+        if (state.mode !== 'playing' && state.mode !== 'cutscene') return;
+        state.modeBeforeExit = state.mode;
+        state.mode = 'paused_exit';
+        clearControls();
+        showEl(exitOverlay);
+      }
+
+      function closeExitModal() {
+        hideEl(exitOverlay);
+        if (state.mode === 'paused_exit') {
+          state.mode = state.modeBeforeExit || 'playing';
+          pushExitGuard();
+        }
+      }
+
+      function returnToMenu() {
+        hideEl(exitOverlay);
+        hideEl(endOverlay);
+        hideEl(cutsceneOverlay);
+        hideEl(hud);
+        hideEl(steerControls);
+        hideEl(toastBanner);
+        clearControls();
+        state.historyGuarded = false;
+        state.mode = 'menu';
+        state.levelIndex = state.selectedLevelIndex;
+        state.ship.vx = 0;
+        state.lightningBolts = [];
+        state.lightningFlash = 0;
+        syncLevelCards();
+        showEl(introOverlay);
+        audio.updateAmbience();
+      }
+
+      function resize() {
+        var rect = canvas.getBoundingClientRect();
+        state.width = Math.max(320, rect.width || window.innerWidth || document.documentElement.clientWidth || 390);
+        state.height = Math.max(480, rect.height || window.innerHeight || document.documentElement.clientHeight || 844);
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        [canvas, worldCanvas, revealCanvas].forEach(function (c) {
+          c.width = Math.floor(state.width * state.dpr);
+          c.height = Math.floor(state.height * state.dpr);
+        });
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        worldCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        revealCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+        state.lighthouse.x = Math.max(46, Math.min(92, state.width * 0.08));
+        state.lighthouse.y = state.height - Math.max(66, state.height * 0.11);
+
+        if (state.ripples.length === 0) initParticles();
+      }
+
+      function initParticles() {
+        state.ripples = [];
+        for (var i = 0; i < 36; i++) {
+          state.ripples.push({
+            x: Math.random() * state.width,
+            y: Math.random() * state.height,
+            len: 20 + Math.random() * 44
+          });
+        }
+        state.fogPuffs = [];
+        for (var j = 0; j < 11; j++) {
+          state.fogPuffs.push({
+            x: Math.random() * state.width,
+            y: Math.random() * state.height,
+            rx: 150 + Math.random() * 220,
+            ry: 65 + Math.random() * 85,
+            vx: 10 + Math.random() * 14,
+            a: 0.07 + Math.random() * 0.06
+          });
+        }
+        state.rain = [];
+        for (var k = 0; k < 170; k++) {
+          state.rain.push({
+            x: Math.random() * state.width,
+            y: Math.random() * state.height,
+            len: 12 + Math.random() * 16,
+            speed: 420 + Math.random() * 260
+          });
+        }
+      }
+
+      function makeRockVerts(rx, ry) {
+        var verts = [];
+        var n = 8;
+        for (var i = 0; i < n; i++) {
+          var a = (i / n) * Math.PI * 2;
+          var mod = 0.8 + Math.random() * 0.28;
+          verts.push({ x: Math.cos(a) * rx * mod, y: Math.sin(a) * ry * mod });
+        }
+        return verts;
+      }
+
+      function buildLevel(idx) {
+        state.levelIndex = idx;
+        var cfg = LEVELS[idx];
+        var w = state.width;
+        var h = state.height;
+
+        state.hull = state.maxHull;
+        state.invuln = 0;
+        state.shake = 0;
+        state.scrollY = 0;
+        state.ship.x = w * 0.5;
+        state.ship.y = h * 0.78;
+        state.ship.vx = 0;
+        state.ship.angle = 0;
+        state.ship.trail = [];
+        state.targetBeamAngle = Math.atan2(-h * 0.45, w * 0.42);
+        state.beamAngle = state.targetBeamAngle;
+
+        state.reefs = [];
+        state.buoys = [];
+
+        var gapW = Math.max(92, w * cfg.gapWidthRatio);
+        var startOffset = h * 0.65;
+        var side = Math.random() > 0.5 ? -1 : 1;
+
+        for (var i = 0; i < cfg.barriers; i++) {
+          var wy = startOffset + i * cfg.barrierSpacing;
+          var gapCenterX = w * 0.5 + side * Math.max(gapW * 0.92, w * 0.21);
+          gapCenterX = Math.max(gapW * 0.65 + 24, Math.min(w - gapW * 0.65 - 24, gapCenterX));
+
+          var leftEdge = gapCenterX - gapW * 0.5;
+          var rightEdge = gapCenterX + gapW * 0.5;
+
+          if (leftEdge > 36) {
+            var lw = leftEdge - 14;
+            var lrx = Math.max(30, lw * 0.5);
+            var lry = 26 + (idx === 2 ? 6 : 0);
+            state.reefs.push({
+              x: lw * 0.5 + 8,
+              worldY: wy,
+              rx: lrx,
+              ry: lry,
+              verts: makeRockVerts(lrx, lry),
+              kind: i % 2 === 0 ? 'reef' : 'rock'
+            });
+          }
+
+          if (w - rightEdge > 36) {
+            var rw = w - rightEdge - 14;
+            var rrx = Math.max(30, rw * 0.5);
+            var rry = 26 + (idx === 2 ? 6 : 0);
+            state.reefs.push({
+              x: rightEdge + rw * 0.5 + 6,
+              worldY: wy,
+              rx: rrx,
+              ry: rry,
+              verts: makeRockVerts(rrx, rry),
+              kind: i % 2 === 1 ? 'shoal' : 'reef'
+            });
+          }
+
+          if (i === 0) {
+            state.reefs.push({
+              x: w * 0.5,
+              worldY: wy,
+              rx: 38,
+              ry: 28,
+              verts: makeRockVerts(38, 28),
+              kind: 'reef'
+            });
+          }
+
+          if (cfg.buoys) {
+            state.buoys.push({ x: leftEdge, worldY: wy, color: '#ef4444', phase: Math.random() * Math.PI * 2 });
+            state.buoys.push({ x: rightEdge, worldY: wy, color: '#34d399', phase: Math.random() * Math.PI * 2 });
+          }
+
+          side *= -1;
+        }
+
+        state.totalDistance = startOffset + cfg.barriers * cfg.barrierSpacing + 180;
+        state.nextLightning = 1.8 + Math.random() * 1.9;
+        state.lightningBolts = [];
+        state.lightningPulseTimer = 0;
+        state.gustOffset = 0;
+        state.gustTarget = (Math.random() > 0.5 ? 1 : -1) * cfg.gustStrength * 0.5;
+        state.nextGustTimer = 1.8;
+        updateHUD();
+        audio.updateAmbience();
+      }
+
+      function createLightningBolt() {
+        var w = state.width;
+        var h = state.height;
+        var startX = w * (0.18 + Math.random() * 0.64);
+        var endY = h * (0.28 + Math.random() * 0.24);
+        var segments = [];
+        var x = startX;
+        var y = 0;
+        var steps = 8;
+        for (var i = 1; i <= steps; i++) {
+          var ny = (endY / steps) * i;
+          var nx = startX + (Math.random() - 0.5) * 95 * (i / steps);
+          segments.push({ x1: x, y1: y, x2: nx, y2: ny, branch: false });
+          if (i >= 2 && i <= 6 && Math.random() < 0.45) {
+            var bx = nx + (Math.random() > 0.5 ? 1 : -1) * (35 + Math.random() * 55);
+            var by = ny + 35 + Math.random() * 55;
+            segments.push({ x1: nx, y1: ny, x2: bx, y2: by, branch: true });
+          }
+          x = nx;
+          y = ny;
+        }
+        return { segments: segments, alpha: 1 };
+      }
+
+      function triggerLightningStrike() {
+        state.lightningBolts = [createLightningBolt()];
+        state.lightningFlash = 0.92;
+        state.lightningPulseTimer = 0.14;
+        state.shake = Math.max(state.shake, 7);
+        audio.playThunder();
+      }
+
+      function updateHUD() {
+        var cfg = LEVELS[state.levelIndex];
+        hudLevelTitle.textContent = 'Уровень ' + cfg.id + ' · ' + cfg.name;
+        hullIcons.innerHTML = '';
+        for (var i = 0; i < state.maxHull; i++) {
+          var el = document.createElement('span');
+          el.className = 'hull-dot' + (i < state.hull ? '' : ' lost');
+          hullIcons.appendChild(el);
+        }
+      }
+
+      function showToast(text, ms) {
+        toastText.textContent = text;
+        showEl(toastBanner);
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(function () {
+          hideEl(toastBanner);
+        }, ms || 2800);
+      }
+
+      function startCutscene() {
+        audio.setEnabled(true);
+        audio.playFoghorn();
+        hideEl(introOverlay);
+        hideEl(hud);
+        hideEl(steerControls);
+        showEl(cutsceneOverlay);
+        state.mode = 'cutscene';
+        state.levelIndex = state.selectedLevelIndex;
+        state.cutsceneTime = 0;
+        state.cutscenePhase = 1;
+        state.lightningFlash = 0.85;
+        state.lightningBolts = [createLightningBolt()];
+        cutsceneCaption.textContent = 'Маяк Пунта-Альмина, Сеута. Шторм над проливом...';
+        audio.updateAmbience();
+      }
+
+      function finishCutscene() {
+        hideEl(cutsceneOverlay);
+        hideEl(exitOverlay);
+        hideEl(endOverlay);
+        showEl(hud);
+        showEl(steerControls);
+        state.mode = 'playing';
+        pushExitGuard();
+        buildLevel(state.selectedLevelIndex);
+        showToast('Свети лучом по воде, ищи проход и уводи корабль!', 3200);
+      }
+
+      // --- Строго изолированное управление лучом маяка (игнорирует #steerControls с запасом 24px и #hud) ---
+      function isInsideRectWithPad(rect, clientX, clientY, pad) {
+        if (rect.width === 0 || rect.height === 0) return false;
+        return (
+          clientX >= rect.left - pad &&
+          clientX <= rect.right + pad &&
+          clientY >= rect.top - pad &&
+          clientY <= rect.bottom + pad
+        );
+      }
+
+      function canAimBeamAt(clientX, clientY) {
+        if (isInsideRectWithPad(steerControls.getBoundingClientRect(), clientX, clientY, 24)) return false;
+        if (!hud.classList.contains('is-hidden') && isInsideRectWithPad(hud.getBoundingClientRect(), clientX, clientY, 8)) return false;
+        return true;
+      }
+
+      function aimBeam(clientX, clientY) {
+        var r = canvas.getBoundingClientRect();
+        var x = clientX - r.left;
+        var y = clientY - r.top;
+        state.targetBeamAngle = Math.atan2(y - state.lighthouse.y, x - state.lighthouse.x);
+      }
+
+      canvas.addEventListener('touchstart', function (e) {
+        if (state.mode !== 'playing' || e.target !== canvas) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          if (state.beamTouchId === null && canAimBeamAt(t.clientX, t.clientY)) {
+            state.beamTouchId = t.identifier;
+            aimBeam(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', function (e) {
+        if (state.mode !== 'playing' || state.beamTouchId === null) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          if (t.identifier === state.beamTouchId) {
+            aimBeam(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: true });
+
+      function endBeamTouch(e) {
+        if (state.beamTouchId === null) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === state.beamTouchId) {
+            state.beamTouchId = null;
+            break;
+          }
+        }
+      }
+      canvas.addEventListener('touchend', endBeamTouch, { passive: true });
+      canvas.addEventListener('touchcancel', endBeamTouch, { passive: true });
+
+      canvas.addEventListener('mousedown', function (e) {
+        if (state.mode !== 'playing' || e.target !== canvas) return;
+        if (canAimBeamAt(e.clientX, e.clientY)) {
+          state.beamMouseActive = true;
+          aimBeam(e.clientX, e.clientY);
+        }
+      });
+
+      canvas.addEventListener('mousemove', function (e) {
+        if (state.mode !== 'playing' || !state.beamMouseActive) return;
+        if (canAimBeamAt(e.clientX, e.clientY)) aimBeam(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', function () {
+        state.beamMouseActive = false;
+      });
+
+      // --- Строго изолированное управление рулём лодки ---
+      function setSteerSide(side, active) {
+        if (side === 'left') {
+          state.leftActive = active;
+          btnSteerLeft.classList.toggle('active', active);
+        } else {
+          state.rightActive = active;
+          btnSteerRight.classList.toggle('active', active);
+        }
+      }
+
+      function bindSteerButton(btn, side) {
+        btn.addEventListener('touchstart', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSteerSide(side, true);
+        }, { passive: false });
+
+        btn.addEventListener('touchmove', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }, { passive: false });
+
+        btn.addEventListener('touchend', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSteerSide(side, false);
+        }, { passive: false });
+
+        btn.addEventListener('touchcancel', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSteerSide(side, false);
+        }, { passive: false });
+
+        btn.addEventListener('mousedown', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSteerSide(side, true);
+        });
+
+        btn.addEventListener('mouseup', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSteerSide(side, false);
+        });
+
+        btn.addEventListener('mouseleave', function () {
+          setSteerSide(side, false);
+        });
+      }
+      bindSteerButton(btnSteerLeft, 'left');
+      bindSteerButton(btnSteerRight, 'right');
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+      });
+
+      // --- По ОДНОМУ чистому обработчику click на каждую кнопку UI ---
+      levelCards.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = Number(btn.dataset.levelIndex);
+          if (!isNaN(idx) && idx >= 0 && idx < LEVELS.length) {
+            state.selectedLevelIndex = idx;
+            state.levelIndex = idx;
+            syncLevelCards();
+          }
+        });
+      });
+
+      startBtn.addEventListener('click', startCutscene);
+      skipCutsceneBtn.addEventListener('click', finishCutscene);
+      soundBtn.addEventListener('click', function () { audio.toggle(); });
+      restartBtn.addEventListener('click', function () {
+        hideEl(endOverlay);
+        state.mode = 'playing';
+        pushExitGuard();
+        buildLevel(state.levelIndex);
+      });
+      menuBtn.addEventListener('click', openExitModal);
+      stayBtn.addEventListener('click', closeExitModal);
+      confirmExitBtn.addEventListener('click', returnToMenu);
+      retryBtn.addEventListener('click', function () {
+        hideEl(endOverlay);
+        state.mode = 'playing';
+        pushExitGuard();
+        var restartIdx = (state.mode === 'victory' && state.levelIndex === LEVELS.length - 1) ? 0 : state.levelIndex;
+        buildLevel(restartIdx);
+      });
+      nextLevelBtn.addEventListener('click', function () {
+        hideEl(endOverlay);
+        state.mode = 'playing';
+        pushExitGuard();
+        var nextIdx = state.levelIndex < LEVELS.length - 1 ? state.levelIndex + 1 : 0;
+        buildLevel(nextIdx);
+      });
+      endMenuBtn.addEventListener('click', returnToMenu);
+
+      window.addEventListener('popstate', function () {
+        state.historyGuarded = false;
+        if (state.mode === 'playing') {
+          pushExitGuard();
+          openExitModal();
+        }
+      });
+
+      window.addEventListener('beforeunload', function (e) {
+        if (state.mode === 'playing') {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      // --- Игровая логика ---
+      function smoothBeam(dt) {
+        var diff = state.targetBeamAngle - state.beamAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        state.beamAngle += diff * Math.min(1, dt * 10);
+      }
+
+      function update(dt) {
+        state.time += dt;
+        var cfg = LEVELS[state.levelIndex];
+
+        if (state.lightningFlash > 0) state.lightningFlash = Math.max(0, state.lightningFlash - dt * 2.1);
+        if (state.lightningPulseTimer > 0) {
+          state.lightningPulseTimer -= dt;
+          if (state.lightningPulseTimer <= 0) {
+            state.lightningFlash = Math.max(state.lightningFlash, 0.78);
+          }
+        }
+        for (var lb = state.lightningBolts.length - 1; lb >= 0; lb--) {
+          state.lightningBolts[lb].alpha -= dt * 2.8;
+          if (state.lightningBolts[lb].alpha <= 0) state.lightningBolts.splice(lb, 1);
+        }
+
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 24);
+        if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
+
+        for (var i = 0; i < state.rain.length; i++) {
+          var r = state.rain[i];
+          r.y += r.speed * dt;
+          r.x -= r.speed * 0.22 * dt;
+          if (r.y > state.height) {
+            r.y = -20;
+            r.x = Math.random() * (state.width + 120);
+          }
+        }
+        for (var f = 0; f < state.fogPuffs.length; f++) {
+          var fp = state.fogPuffs[f];
+          fp.x += fp.vx * dt;
+          if (fp.x - fp.rx > state.width) fp.x = -fp.rx;
+        }
+
+        if (state.mode === 'menu') {
+          state.targetBeamAngle = -Math.PI * 0.36 + Math.sin(state.time * 0.7) * 0.42;
+          smoothBeam(dt);
+          return;
+        }
+
+        if (state.mode === 'cutscene') {
+          state.cutsceneTime += dt;
+          state.targetBeamAngle = -Math.PI * 0.34 + Math.sin(state.cutsceneTime * 1.1) * 0.55;
+          smoothBeam(dt);
+
+          if (state.cutsceneTime > 2.6 && state.cutscenePhase === 1) {
+            state.cutscenePhase = 2;
+            triggerLightningStrike();
+            cutsceneCaption.textContent = 'Судно теряет курс. Рифы скрыты во мраке.';
+          }
+          if (state.cutsceneTime > 5.8) {
+            finishCutscene();
+          }
+          return;
+        }
+
+        if (state.mode !== 'playing') return;
+
+        smoothBeam(dt);
+        state.scrollY += cfg.scrollSpeed * dt;
+
+        if (cfg.lightning) {
+          state.nextLightning -= dt;
+          if (state.nextLightning <= 0) {
+            triggerLightningStrike();
+            state.nextLightning = 2.4 + Math.random() * 2.6;
+          }
+        }
+
+        state.nextGustTimer -= dt;
+        if (state.nextGustTimer <= 0 && cfg.gustStrength > 0) {
+          var dir = Math.random() > 0.5 ? 1 : -1;
+          state.gustTarget = dir * cfg.gustStrength * (0.45 + Math.random() * 0.4);
+          state.nextGustTimer = 1.6 + Math.random() * 1.5;
+        }
+        state.gustOffset += (state.gustTarget - state.gustOffset) * Math.min(1, dt * 1.8);
+
+        var input = 0;
+        if (state.leftActive || state.keys.left) input -= 1;
+        if (state.rightActive || state.keys.right) input += 1;
+
+        var currentPush = cfg.currentStrength > 0
+          ? Math.sin(state.time * cfg.currentFreq) * cfg.currentStrength
+          : 0;
+        var idleDrift = (cfg.id === 2 && input === 0) ? Math.sign(currentPush || 1) * 28 : 0;
+
+        var targetVx = input * cfg.steerSpeed + currentPush + idleDrift + (cfg.id === 3 ? state.gustOffset : 0);
+        var damping = (input === 0 && cfg.id === 3) ? cfg.steerResponse * 1.35 : cfg.steerResponse;
+        state.ship.vx += (targetVx - state.ship.vx) * Math.min(1, dt * damping);
+        state.ship.x += state.ship.vx * dt;
+
+        var minX = 28;
+        var maxX = state.width - 28;
+        if (state.ship.x < minX) state.ship.x = minX;
+        if (state.ship.x > maxX) state.ship.x = maxX;
+
+        var stormBob = cfg.id === 3 ? Math.sin(state.time * 3.4) * 0.045 : 0;
+        state.ship.angle = (state.ship.vx / 380) * 0.42 + stormBob;
+
+        if (Math.random() < 0.6) {
+          state.ship.trail.push({ x: state.ship.x, y: state.ship.y + 18, a: 0.6 });
+        }
+        for (var tr = state.ship.trail.length - 1; tr >= 0; tr--) {
+          var p = state.ship.trail[tr];
+          p.y += cfg.scrollSpeed * dt;
+          p.a -= dt * 0.55;
+          if (p.a <= 0) state.ship.trail.splice(tr, 1);
+        }
+
+        for (var ri = 0; ri < state.reefs.length; ri++) {
+          var reef = state.reefs[ri];
+          var sy = state.ship.y - (reef.worldY - state.scrollY);
+          if (sy < -80 || sy > state.height + 80) continue;
+
+          var dx = (state.ship.x - reef.x) / (reef.rx + state.ship.radius - 6);
+          var dy = (state.ship.y - sy) / (reef.ry + state.ship.radius - 6);
+          if (state.invuln <= 0 && dx * dx + dy * dy < 1) {
+            state.hull--;
+            state.invuln = 1.4;
+            state.shake = 12;
+            audio.playCrunch();
+            updateHUD();
+
+            if (state.hull <= 0) {
+              state.mode = 'gameover';
+              state.historyGuarded = false;
+              clearControls();
+              endSubtitle.textContent = 'Уровень ' + cfg.id + ' · ' + cfg.name;
+              endTitle.textContent = 'Корабль разбился о рифы!';
+              endDesc.textContent = 'Веди луч маяка заранее вперёд, находи боковой проход между грядами и уводи судно влево или вправо.';
+              hideEl(nextLevelBtn);
+              retryBtn.textContent = 'Попробовать снова';
+              showEl(endOverlay);
+              return;
+            }
+          }
+        }
+
+        var pct = Math.max(0, Math.min(1, state.scrollY / state.totalDistance));
+        hudProgressBar.style.width = Math.round(pct * 100) + '%';
+        hudProgressText.textContent = Math.round(pct * 100) + '%';
+
+        if (pct >= 1) {
+          state.mode = 'victory';
+          state.historyGuarded = false;
+          clearControls();
+          audio.playBell();
+          var hasNext = state.levelIndex < LEVELS.length - 1;
+          endSubtitle.textContent = 'Уровень ' + cfg.id + ' пройден';
+          endTitle.textContent = hasNext ? 'Судно в гавани!' : 'Все 3 уровня пройдены!';
+          endDesc.textContent = hasNext
+            ? 'Отличная работа смотрителя. Впереди — «' + LEVELS[state.levelIndex + 1].name + '».'
+            : 'Вы провели корабли через тихий пролив, густой туман и штормовую ночь у маяка Пунта-Альмина.';
+          if (hasNext) {
+            showEl(nextLevelBtn);
+            retryBtn.textContent = 'Повторить уровень';
+          } else {
+            hideEl(nextLevelBtn);
+            retryBtn.textContent = 'Сыграть заново';
+          }
+          showEl(endOverlay);
+        }
+      }
+
+      // --- Отрисовка скрытого мира (видного только в луче или молнии) ---
+      function renderHiddenWorld() {
+        var w = state.width;
+        var h = state.height;
+        var cfg = LEVELS[state.levelIndex];
+        var reach = Math.hypot(w, h) * (cfg.beamReachRatio || 1.0);
+
+        worldCtx.clearRect(0, 0, w, h);
+
+        var wg = worldCtx.createRadialGradient(
+          state.lighthouse.x, state.lighthouse.y, 16,
+          state.lighthouse.x, state.lighthouse.y, reach * 0.85
+        );
+        wg.addColorStop(0, cfg.id === 2 ? '#2f373f' : '#3e351e');
+        wg.addColorStop(0.45, cfg.id === 2 ? '#1e2c38' : '#193047');
+        wg.addColorStop(1, '#0b1929');
+        worldCtx.fillStyle = wg;
+        worldCtx.fillRect(0, 0, w, h);
+
+        for (var i = 0; i < state.reefs.length; i++) {
+          var reef = state.reefs[i];
+          var sy = state.ship.y - (reef.worldY - state.scrollY);
+          if (sy < -90 || sy > h + 90) continue;
+
+          var style = OBSTACLE_STYLES[reef.kind] || OBSTACLE_STYLES.reef;
+
+          worldCtx.save();
+          worldCtx.translate(reef.x, sy);
+
+          var pulse = 1 + Math.sin(state.time * 3 + reef.x) * 0.06;
+          worldCtx.beginPath();
+          for (var v = 0; v < reef.verts.length; v++) {
+            var pt = reef.verts[v];
+            if (v === 0) worldCtx.moveTo(pt.x * 1.16 * pulse, pt.y * 1.16 * pulse);
+            else worldCtx.lineTo(pt.x * 1.16 * pulse, pt.y * 1.16 * pulse);
+          }
+          worldCtx.closePath();
+          worldCtx.strokeStyle = style.glow;
+          worldCtx.lineWidth = 2.2;
+          worldCtx.stroke();
+
+          worldCtx.beginPath();
+          for (var v2 = 0; v2 < reef.verts.length; v2++) {
+            var pt2 = reef.verts[v2];
+            if (v2 === 0) worldCtx.moveTo(pt2.x, pt2.y);
+            else worldCtx.lineTo(pt2.x, pt2.y);
+          }
+          worldCtx.closePath();
+          worldCtx.fillStyle = style.fill;
+          worldCtx.fill();
+          worldCtx.strokeStyle = style.stroke;
+          worldCtx.lineWidth = 1.9;
+          worldCtx.stroke();
+          worldCtx.restore();
+        }
+
+        for (var b = 0; b < state.buoys.length; b++) {
+          var buoy = state.buoys[b];
+          var by = state.ship.y - (buoy.worldY - state.scrollY);
+          if (by < -40 || by > h + 40) continue;
+          var blink = 0.5 + 0.5 * Math.sin(state.time * 4 + buoy.phase);
+          worldCtx.save();
+          worldCtx.translate(buoy.x, by);
+          worldCtx.fillStyle = buoy.color;
+          worldCtx.globalAlpha = 0.5 + blink * 0.5;
+          worldCtx.beginPath();
+          worldCtx.arc(0, 0, 5.5, 0, Math.PI * 2);
+          worldCtx.fill();
+          worldCtx.beginPath();
+          worldCtx.arc(0, 0, 12 + blink * 5, 0, Math.PI * 2);
+          worldCtx.strokeStyle = buoy.color;
+          worldCtx.globalAlpha = 0.3 * blink;
+          worldCtx.lineWidth = 1.5;
+          worldCtx.stroke();
+          worldCtx.restore();
+        }
+
+        revealCtx.clearRect(0, 0, w, h);
+        revealCtx.save();
+
+        revealCtx.beginPath();
+        revealCtx.moveTo(state.lighthouse.x, state.lighthouse.y);
+        revealCtx.arc(
+          state.lighthouse.x,
+          state.lighthouse.y,
+          reach,
+          state.beamAngle - cfg.beamSpread,
+          state.beamAngle + cfg.beamSpread
+        );
+        revealCtx.closePath();
+        revealCtx.fillStyle = '#000';
+        revealCtx.fill();
+
+        if (state.lightningFlash > 0.08) {
+          revealCtx.fillStyle = 'rgba(0,0,0,' + Math.min(0.65, state.lightningFlash * 0.85) + ')';
+          revealCtx.fillRect(0, 0, w, h);
+        }
+
+        revealCtx.globalCompositeOperation = 'source-in';
+        revealCtx.drawImage(worldCanvas, 0, 0, w, h);
+
+        if (cfg.fogInBeam > 0) {
+          revealCtx.globalCompositeOperation = 'source-atop';
+          revealCtx.fillStyle = 'rgba(186, 198, 210, ' + cfg.fogInBeam + ')';
+          revealCtx.fillRect(0, 0, w, h);
+        }
+        revealCtx.restore();
+      }
+
+      function drawLightningBolts() {
+        if (!state.lightningBolts.length) return;
+        ctx.save();
+        for (var i = 0; i < state.lightningBolts.length; i++) {
+          var bolt = state.lightningBolts[i];
+          ctx.globalAlpha = Math.max(0, bolt.alpha);
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
+          ctx.shadowColor = '#bae6fd';
+          ctx.shadowBlur = 18;
+          for (var j = 0; j < bolt.segments.length; j++) {
+            var seg = bolt.segments[j];
+            ctx.lineWidth = seg.branch ? 1.4 : 3.2;
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawShip(x, y, angle) {
+        for (var i = 0; i < state.ship.trail.length; i++) {
+          var p = state.ship.trail[i];
+          ctx.fillStyle = 'rgba(226, 232, 240, ' + (p.a * 0.25) + ')';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        if (state.invuln > 0 && Math.floor(state.time * 12) % 2 === 0) ctx.globalAlpha = 0.45;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.quadraticCurveTo(11, -8, 10, 16);
+        ctx.lineTo(0, 20);
+        ctx.lineTo(-10, 16);
+        ctx.quadraticCurveTo(-11, -8, 0, -22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-4, -2, 8, 9);
+        ctx.beginPath();
+        ctx.arc(0, -16, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawLighthouse() {
+        var lx = state.lighthouse.x;
+        var ly = state.lighthouse.y;
+        var h = state.height;
+        ctx.save();
+        ctx.fillStyle = '#060a11';
+        ctx.strokeStyle = 'rgba(246, 196, 109, 0.25)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, ly - 10);
+        ctx.lineTo(lx - 24, ly + 8);
+        ctx.lineTo(lx + 32, ly + 22);
+        ctx.lineTo(lx + 54, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0d1624';
+        ctx.strokeStyle = 'rgba(246, 196, 109, 0.48)';
+        ctx.beginPath();
+        ctx.moveTo(lx - 9, ly + 22);
+        ctx.lineTo(lx - 5, ly - 2);
+        ctx.lineTo(lx + 5, ly - 2);
+        ctx.lineTo(lx + 9, ly + 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        var lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 26);
+        lg.addColorStop(0, '#fffbeb');
+        lg.addColorStop(0.35, 'rgba(252, 211, 77, 0.85)');
+        lg.addColorStop(1, 'rgba(252, 211, 77, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function render() {
+        var w = state.width;
+        var h = state.height;
+        var cfg = LEVELS[state.levelIndex];
+
+        ctx.save();
+        if (state.shake > 0) {
+          ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+        }
+
+        var seaGrad = ctx.createLinearGradient(0, 0, 0, h);
+        seaGrad.addColorStop(0, '#030812');
+        seaGrad.addColorStop(0.6, '#061121');
+        seaGrad.addColorStop(1, '#040a14');
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        ctx.lineWidth = 1.1;
+        for (var i = 0; i < state.ripples.length; i++) {
+          var rp = state.ripples[i];
+          var ry = (rp.y + state.scrollY * 0.55) % h;
+          ctx.beginPath();
+          ctx.moveTo(rp.x, ry);
+          ctx.quadraticCurveTo(rp.x + rp.len * 0.5, ry - 3, rp.x + rp.len, ry);
+          ctx.stroke();
+        }
+
+        if (state.mode !== 'cutscene') {
+          renderHiddenWorld();
+          ctx.drawImage(revealCanvas, 0, 0, w, h);
+        }
+
+        var beamLen = Math.hypot(w, h) * (cfg.beamReachRatio || 1.0);
+        var bg = ctx.createRadialGradient(
+          state.lighthouse.x, state.lighthouse.y, 6,
+          state.lighthouse.x, state.lighthouse.y, beamLen * 0.85
+        );
+        bg.addColorStop(0, cfg.id === 2 ? 'rgba(226, 232, 240, 0.28)' : 'rgba(255, 226, 138, 0.45)');
+        bg.addColorStop(0.35, cfg.id === 2 ? 'rgba(186, 198, 210, 0.14)' : 'rgba(246, 196, 109, 0.16)');
+        bg.addColorStop(1, 'rgba(246, 196, 109, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(state.lighthouse.x, state.lighthouse.y);
+        ctx.arc(state.lighthouse.x, state.lighthouse.y, beamLen, state.beamAngle - cfg.beamSpread, state.beamAngle + cfg.beamSpread);
+        ctx.closePath();
+        ctx.fill();
+
+        // Плавный спуск гавани сверху навстречу кораблю
+        if (state.mode === 'playing') {
+          var hProgress = state.scrollY / state.totalDistance;
+          if (hProgress > 0.72) {
+            var t = Math.min(1, (hProgress - 0.72) / 0.28);
+            var eased = t * t * (3 - 2 * t);
+            var startY = -48;
+            var targetY = state.ship.y - 46;
+            var hy = startY + (targetY - startY) * eased;
+            var gGrad = ctx.createRadialGradient(w * 0.5, hy, 10, w * 0.5, hy, 120);
+            gGrad.addColorStop(0, 'rgba(52, 211, 153, 0.52)');
+            gGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+            ctx.fillStyle = gGrad;
+            ctx.beginPath();
+            ctx.arc(w * 0.5, hy, 120, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(167, 243, 208, 0.95)';
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('ГАВАНЬ СЕУТЫ', w * 0.5, hy + 6);
+          }
+        }
+
+        if (state.mode === 'playing' || state.mode === 'paused_exit' || state.mode === 'victory' || state.mode === 'gameover') {
+          drawShip(state.ship.x, state.ship.y, state.ship.angle);
+        } else if (state.mode === 'cutscene' && state.cutscenePhase === 2) {
+          var sx = w * 0.55 + Math.sin(state.cutsceneTime * 2) * 18;
+          var sy = h * 0.46 + Math.cos(state.cutsceneTime * 3) * 8;
+          drawShip(sx, sy, Math.sin(state.cutsceneTime * 2.6) * 0.14);
+        }
+
+        for (var f = 0; f < state.fogPuffs.length; f++) {
+          var fp = state.fogPuffs[f];
+          var fogScale = cfg.id === 2 ? 2.4 : 1.0;
+          var fg = ctx.createRadialGradient(fp.x, fp.y, 10, fp.x, fp.y, fp.rx);
+          fg.addColorStop(0, 'rgba(186, 198, 210, ' + Math.min(0.42, fp.a * cfg.darkness * fogScale) + ')');
+          fg.addColorStop(1, 'rgba(148, 163, 184, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.ellipse(fp.x, fp.y, fp.rx, fp.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        var activeRain = state.mode === 'cutscene' ? 140 : cfg.rainCount;
+        if (activeRain > 0) {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          for (var j = 0; j < Math.min(activeRain, state.rain.length); j++) {
+            var rd = state.rain[j];
+            ctx.moveTo(rd.x, rd.y);
+            ctx.lineTo(rd.x - 4, rd.y + rd.len);
+          }
+          ctx.stroke();
+        }
+
+        drawLightningBolts();
+        drawLighthouse();
+
+        if (state.lightningFlash > 0) {
+          ctx.fillStyle = 'rgba(226, 238, 255, ' + (state.lightningFlash * 0.35) + ')';
+          ctx.fillRect(0, 0, w, h);
+          var refl = ctx.createLinearGradient(0, h * 0.35, 0, h);
+          refl.addColorStop(0, 'rgba(186, 230, 253, ' + (state.lightningFlash * 0.22) + ')');
+          refl.addColorStop(1, 'rgba(186, 230, 253, 0)');
+          ctx.fillStyle = refl;
+          ctx.fillRect(0, h * 0.35, w, h * 0.65);
+        }
+
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        try {
+          if (!state.lastFrame) state.lastFrame = ts;
+          var dt = Math.min(0.05, Math.max(0.001, (ts - state.lastFrame) / 1000));
+          state.lastFrame = ts;
+          update(dt);
+          render();
+        } catch (err) {}
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('orientationchange', function () {
+        setTimeout(resize, 100);
+      });
+
+      syncLevelCards();
+      resize();
+      render();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
